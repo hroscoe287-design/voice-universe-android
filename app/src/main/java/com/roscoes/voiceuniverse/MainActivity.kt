@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
         show("STARTING PRIVILEGED CALL AUDIO SERVICE…")
         val args = Shizuku.UserServiceArgs(ComponentName(this, CallAudioUserService::class.java))
             .daemon(false).tag("voice_universe_call_audio").version(2)
-            .processNameSuffix("callaudio").debuggable(BuildConfig.DEBUG)
+            .processNameSuffix("callaudio")
         runCatching { Shizuku.bindUserService(args, connection) }
             .onFailure { binding = false; show("SHIZUKU SERVICE ERROR: ${it.message}") }
     }
