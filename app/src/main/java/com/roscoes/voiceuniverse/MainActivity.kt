@@ -11,6 +11,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -21,6 +22,8 @@ import rikka.shizuku.Shizuku
 class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var presetSpinner: Spinner
+    private var pitchSemitones = 0
+    private lateinit var pitchLabel: TextView
     private val effects = VoiceEffectsEngine()
     private var remote: ICallAudioService? = null
     private var binding = false
@@ -78,11 +81,25 @@ class MainActivity : ComponentActivity() {
             )
         }
         page.addView(presetSpinner)
+        pitchLabel = heading("PITCH SHIFT: 0 SEMITONES", 14f)
+        page.addView(pitchLabel)
+        page.addView(SeekBar(this).apply {
+            max = 24
+            progress = 12
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    pitchSemitones = progress - 12
+                    pitchLabel.text = "PITCH SHIFT: " + (if (pitchSemitones > 0) "+" else "") + pitchSemitones + " SEMITONES"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
         button("START LIVE VOICE PREVIEW") {
             if (!hasMicrophonePermission()) requestMicrophone()
             else {
                 val preset = VoicePreset.values()[presetSpinner.selectedItemPosition]
-                effects.start(preset) { message -> runOnUiThread { show(message) } }
+                effects.start(preset, pitchSemitones) { message -> runOnUiThread { show(message) } }
             }
         }
         button("STOP VOICE PREVIEW") {
@@ -93,6 +110,8 @@ class MainActivity : ComponentActivity() {
             "Headphones recommended to prevent speaker feedback. These are original sound designs, not recordings or unauthorized copies of real people's voices.",
             12f
         ))
+        page.addView(heading("COVER LAB • ORIGINAL VOCAL STYLES", 19f))
+        page.addView(heading("Use your own vocal performance with the original styles and semitone pitch control above. AI celebrity conversion, song-file import, and export are not included yet.", 12f))
         page.addView(heading("VOICE PRESET LIBRARY", 19f))
         VoicePreset.values().forEach { preset ->
             page.addView(heading("• ${preset.title}: ${preset.description}", 13f))
