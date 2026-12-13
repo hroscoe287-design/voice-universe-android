@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b13"><title>Voice Universe</title>
+<style>
+:root{color-scheme:dark;--bg:#090b13;--panel:#141827;--line:#293149;--pink:#ff4d91;--cyan:#5ce1e6;--muted:#a5aec4}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202342,var(--bg) 60%);font:15px system-ui;color:#f6f7fb;min-height:100vh}header{padding:28px 5vw 18px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:clamp(28px,5vw,44px);letter-spacing:.08em}header p{color:var(--muted);margin:6px 0}.wrap{max-width:1100px;margin:auto;padding:24px 5vw 60px}.hero{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}.pill{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:var(--cyan);font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:20px 0}.card,.panel{background:linear-gradient(145deg,#191f32,#101522);border:1px solid var(--line);border-radius:18px;padding:18px}.card{cursor:pointer;transition:.18s}.card.active{border-color:var(--pink);box-shadow:0 0 0 1px #ff4d9155}.avatar{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:#2b3150;margin-bottom:12px}.card h3{margin:0 0 5px}.muted,small{color:var(--muted)}button{border:0;border-radius:12px;padding:12px 16px;background:var(--pink);color:#170913;font-weight:750;cursor:pointer}button.secondary{background:#293149;color:#f6f7fb;border:1px solid #414c68}button:disabled{opacity:.45;cursor:not-allowed}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px;margin-top:18px}label{display:flex;justify-content:space-between;margin-bottom:8px;color:#dce2f3}input[type=range]{width:100%;accent-color:var(--pink)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.status{padding:12px;border-radius:12px;background:#0b1020;color:var(--cyan);margin-top:14px;min-height:44px}.notice{border-left:3px solid var(--cyan);padding:10px 14px;color:var(--muted);background:#101827;border-radius:8px;margin-top:18px}footer{color:var(--muted);font-size:12px;padding:24px 0}
+</style></head>
+<body><header><h1>VOICE UNIVERSE</h1><p>Shape your sound. Find your character. Make it yours.</p></header>
+<main class="wrap"><div class="hero"><div><strong>VOICE LAB</strong><div class="muted">Choose an original voice profile, then tune the sound.</div></div><span class="pill">MIC EFFECTS • LOCAL PROCESSING</span></div>
+<section class="grid" id="profiles">
+<div class="card active" data-profile="studio"><div class="avatar">🎙️</div><h3>Studio Smooth</h3><small>Warm, clean, close-mic tone</small></div>
+<div class="card" data-profile="deep"><div class="avatar">🌑</div><h3>Deep Resonance</h3><small>Full low-end character</small></div>
+<div class="card" data-profile="bright"><div class="avatar">⚡</div><h3>Bright Energy</h3><small>Clear, lively presence</small></div>
+<div class="card" data-profile="radio"><div class="avatar">📻</div><h3>Vintage Radio</h3><small>Narrow-band broadcast texture</small></div>
+<div class="card" data-profile="monster"><div class="avatar">👹</div><h3>Creature FX</h3><small>Dark, distorted character effect</small></div>
+<div class="card" data-profile="telephone"><div class="avatar">☎️</div><h3>Telephone</h3><small>Classic phone-band sound</small></div>
+</section>
+<section class="panel"><div class="row"><button id="start">Enable microphone</button><button class="secondary" id="stop" disabled>Stop microphone</button><button class="secondary" id="fetch">🐕 Fetch voice presets</button><button class="secondary" id="test">Play test tone</button></div><div class="status" id="status" role="status">Microphone is off. Select a profile to begin.</div>
+<div class="controls">
+<div><label for="pitch">Pitch shift <b id="pitchVal">0 semitones</b></label><input id="pitch" type="range" min="-12" max="12" value="0"><small>Pitch control is available for generated test audio; live mic pitch-shifting is not enabled in this build.</small></div>
+<div><label for="tone">Tone <b id="toneVal">0</b></label><input id="tone" type="range" min="-10" max="10" value="0"></div>
+<div><label for="depth">Effect depth <b id="depthVal">35%</b></label><input id="depth" type="range" min="0" max="100" value="35"></div>
+<div><label for="volume">Output level <b id="volumeVal">80%</b></label><input id="volume" type="range" min="0" max="100" value="80"></div>
+</div><div class="notice">Use only voices you own or have permission to use. These are original sound styles, not replicas of named real people. Headphones are recommended to prevent feedback.</div></section>
+<footer>Voice Universe starter build • Audio stays in this browser session. No recording or upload is performed.</footer></main>
+<script>
+let ctx=null,stream=null,source=null,filter=null,gain=null,wave=null,active='studio';
+const $=id=>document.getElementById(id),status=t=>$('status').textContent=t;
+const profiles={studio:{f:520,q:.7,d:0},deep:{f:260,q:1.1,d:-2},bright:{f:1500,q:.8,d:2},radio:{f:1100,q:1.5,d:0},monster:{f:180,q:4,d:-4},telephone:{f:900,q:.9,d:0}};
+function apply(){if(!filter||!gain)return;let p=profiles[active],tone=+$('tone').value;filter.frequency.value=Math.max(80,p.f*Math.pow(1.12,tone));filter.Q.value=p.q;gain.gain.value=(+$('volume').value/100)*(.65+(+$('depth').value/100)*.35);$('toneVal').textContent=tone;$('depthVal').textContent=$('depth').value+'%';$('volumeVal').textContent=$('volume').value+'%';}
+document.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{document.querySelectorAll('.card').forEach(x=>x.classList.remove('active'));c.classList.add('active');active=c.dataset.profile;apply();status(c.querySelector('h3').textContent+' selected.');}));
+['tone','depth','volume'].forEach(id=>$(id).addEventListener('input',apply));
+$('pitch').addEventListener('input',()=>{$('pitchVal').textContent=$('pitch').value+' semitones';});
+$('start').onclick=async()=>{try{ctx=ctx||new AudioContext();await ctx.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});source=ctx.createMediaStreamSource(stream);filter=ctx.createBiquadFilter();filter.type='peaking';gain=ctx.createGain();wave=ctx.createWaveShaper();wave.curve=new Float32Array(44100).map((_,i)=>{let x=i/22050-1;return Math.tanh(x*(1+(+$('depth').value/100)*5));});wave.oversample='4x';source.connect(filter);filter.connect(wave);wave.connect(gain);gain.connect(ctx.destination);apply();$('start').disabled=true;$('stop').disabled=false;status('Microphone live. Audio is being processed locally; use headphones.');}catch(e){status('Could not start microphone: '+e.message+' — allow microphone access and use HTTPS.');}};
+$('stop').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;source=null;$('start').disabled=false;$('stop').disabled=true;status('Microphone stopped.');};
+$('fetch').onclick=()=>{status('🐕 Fetch complete! Six original voice presets are ready above. Choose one to load its sound profile.');document.querySelector('#profiles').scrollIntoView({behavior:'smooth'});};
+$('test').onclick=async()=>{ctx=ctx||new AudioContext();await ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type='sawtooth';o.frequency.value=220*Math.pow(2,+$('pitch').value/12);g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+1.2);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+1.25);status('Playing pitch-adjusted test tone.');};
+</script></body></html>
