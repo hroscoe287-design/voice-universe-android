@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var dog: TextView
     private lateinit var presetSpinner: Spinner
     private lateinit var pitchLabel: TextView
+    private lateinit var sampleDetails: TextView
     private var pitchSemitones = 0
     private val effects = VoiceEffectsEngine()
     private val requestMic = 4101
@@ -99,9 +100,11 @@ class MainActivity : ComponentActivity() {
         dogWords.addView(status)
         dogRow.addView(dogWords)
         hero.addView(dogRow)
+        sampleDetails = text("ONLINE SAMPLE SEARCH • LICENSE CHECK BEFORE USE", 11f, muted).apply { setPadding(0, 12, 0, 0) }
+        hero.addView(sampleDetails)
         page.addView(hero)
 
-        section("CELEBRITY VOICE PROFILES", "Portraits load from Wikimedia Commons. Select a profile to fetch its mapped sound style.")
+        section("VOICE STYLE PROFILES", "The dog searches for reusable audio references, checks the file license, then loads an original AI-style preset. No celebrity voice cloning.")
         val search = EditText(this).apply {
             hint = "Search the voice roster"
             setHintTextColor(muted); setTextColor(white); textSize = 14f
@@ -157,14 +160,30 @@ class MainActivity : ComponentActivity() {
             tile.addView(info)
             tile.setOnClickListener {
                 presetSpinner.setSelection(VoicePreset.values().indexOf(preset))
-                status.text = "🐕 FETCHING ${profile.name.uppercase()}…"
-                dog.animate().translationX(115f).setDuration(350).withEndAction {
-                    dog.animate().translationX(0f).setDuration(350).start()
-                    status.text = "FETCHED • ${profile.name.uppercase()} / ${preset.title.uppercase()}"
-                    if (!hasMicrophonePermission()) {
-                        pendingPreset = preset; pendingName = profile.name; pendingStatus = status
-                        requestMicrophone()
-                    } else startRosterPreview(profile.name, preset, status)
+                status.text = "🐕 SEARCHING ONLINE FOR ${profile.name.uppercase()}…"
+                sampleDetails.text = "SEARCHING COMMONS AUDIO • CHECKING REUSE LICENSE"
+                dog.animate().translationX(115f).setDuration(300).start()
+                Thread {
+                    val sample = runCatching { VoiceSampleFetcher.fetchReusableSample(profile.name) }.getOrNull()
+                    runOnUiThread {
+                        status.text = if (sample == null) {
+                            "NO CLEARED SAMPLE • ORIGINAL PRESET READY"
+                        } else {
+                            "SAMPLE FOUND • ORIGINAL STYLE READY"
+                        }
+                        sampleDetails.text = if (sample == null) {
+                            "No audio with a clearly reusable file license was found. Loaded the original ${preset.title} preset instead."
+                        } else {
+                            "REFERENCE: ${sample.title}\\nCREATOR: ${sample.creator}\\nLICENSE: ${sample.license}\\nSOURCE: Wikimedia Commons\\nThe recording is a broad acoustic reference only; the loaded voice remains an original preset."
+                        }
+                        dog.animate().translationX(0f).setDuration(350).start()
+                        if (!hasMicrophonePermission()) {
+                            pendingPreset = preset; pendingName = profile.name; pendingStatus = status
+                            requestMicrophone()
+                        } else {
+                            status.text = status.text.toString() + " • ${preset.title.uppercase()}"
+                        }
+                    }
                 }.start()
             }
             val outer = LinearLayout(this).apply {
@@ -217,7 +236,7 @@ class MainActivity : ComponentActivity() {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         page.addView(controls)
 
-        page.addView(text("Original sound styles only. Real-person voice models require the person's authorization or a properly licensed model. Headphones recommended.", 11f, muted).apply {
+        page.addView(text("AI-generated original presets use broad vocal traits such as depth, rasp, brightness and delivery. A public recording is not permission to clone its speaker. Headphones recommended.", 11f, muted).apply {
             setPadding(4, 16, 4, 8)
         })
         page.addView(text("LIVE CALL LAB", 18f, white, true).apply { setPadding(2, 18, 2, 4) })
