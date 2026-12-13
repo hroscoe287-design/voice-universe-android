@@ -27,7 +27,8 @@ enum class VoicePreset(val title: String, val description: String, val mode: Int
     VINTAGE_SOUL("Vintage Soul", "Soft saturation and warm body", 14),
     CLUB_DJ("Club DJ", "Compressed, present radio voice", 15),
     STAGE_WHISPER("Stage Whisper", "Soft, intimate filtered voice", 16),
-    TELEPHONE("Telephone", "Classic narrow telephone band", 17)
+    TELEPHONE("Telephone", "Classic narrow telephone band", 17),
+    JIGSAW("Jigsaw Horror", "Deep, eerie, vintage intercom distortion", 18)
 }
 
 /**
@@ -170,6 +171,13 @@ class VoiceEffectsEngine {
                             previous = x
                             low = hp
                             (hp * 1.6).coerceIn(-0.85, 0.85)
+                        }
+                        VoicePreset.JIGSAW -> {
+                            low += 0.035 * (x - low)
+                            val carrier = sin(phase)
+                            phase = (phase + 2.0 * PI * 42.0 / RATE) % (2.0 * PI)
+                            val dark = (0.42 * x + 1.1 * low)
+                            (dark * (0.42 + 0.58 * carrier)).coerceIn(-1.0, 1.0)
                         }
                     }
                     output[i] = (y * 30000.0).toInt().coerceIn(-32768, 32767).toShort()
