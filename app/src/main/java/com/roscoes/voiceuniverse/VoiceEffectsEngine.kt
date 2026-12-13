@@ -131,6 +131,46 @@ class VoiceEffectsEngine {
                             if (i % 4 == 0) previous = x
                             if ((frameNo % 7) == 0) 0.0 else previous * 1.6
                         }
+                        VoicePreset.SOUTHERN_STORYTELLER -> {
+                            low += 0.16 * (x - low)
+                            (0.82 * x + 0.28 * low).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.GRAVEL_MC -> {
+                            val v = x * 2.6
+                            (v / (1.0 + abs(v))).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.SMOOTH_CROONER -> {
+                            low += 0.07 * (x - low)
+                            (0.68 * x + 0.45 * low).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.HYPE_HOST -> {
+                            val v = x * 1.8
+                            (v / (1.0 + abs(v) * 0.55)).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.CARTOON_SPARK -> {
+                            val carrier = sin(phase)
+                            phase = (phase + 2.0 * PI * 11.0 / RATE) % (2.0 * PI)
+                            (x * (0.78 + 0.22 * carrier)).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.DARK_VILLAIN -> {
+                            low += 0.045 * (x - low)
+                            (0.48 * x + 0.72 * low).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.VINTAGE_SOUL -> {
+                            val v = x * 1.35
+                            (v / (1.0 + abs(v) * 0.42)).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.CLUB_DJ -> {
+                            val v = x * 2.1
+                            (v / (1.0 + abs(v) * 0.7)).coerceIn(-1.0, 1.0)
+                        }
+                        VoicePreset.STAGE_WHISPER -> (x * 0.52).coerceIn(-1.0, 1.0)
+                        VoicePreset.TELEPHONE -> {
+                            val hp = x - previous + 0.9 * low
+                            previous = x
+                            low = hp
+                            (hp * 1.6).coerceIn(-0.85, 0.85)
+                        }
                     }
                     output[i] = (y * 30000.0).toInt().coerceIn(-32768, 32767).toShort()
                 }
