@@ -5,6 +5,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.media.PlaybackParams
+import kotlin.math.pow
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -41,7 +43,7 @@ class VoiceEffectsEngine {
     private var recorder: AudioRecord? = null
     private var player: AudioTrack? = null
 
-    fun start(preset: VoicePreset, onStatus: (String) -> Unit) {
+    fun start(preset: VoicePreset, pitchSemitones: Int = 0, onStatus: (String) -> Unit) {
         if (running) stop()
         val minIn = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val minOut = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -72,11 +74,13 @@ class VoiceEffectsEngine {
             }
             recorder = input
             player = output
+            val pitchRatio = 2.0.pow(pitchSemitones.coerceIn(-12, 12) / 12.0).toFloat()
+            output.playbackParams = PlaybackParams().setSpeed(1.0f).setPitch(pitchRatio)
             running = true
             input.startRecording()
             output.play()
             worker = Thread({ process(preset) }, "VoiceUniverseDSP").apply { isDaemon = true; start() }
-            onStatus("LIVE PREVIEW ON • ${preset.title} • headphones recommended")
+            onStatus("LIVE PREVIEW ON • " + preset.title + " • " + pitchSemitones + " semitones • headphones recommended")
         } catch (t: Throwable) {
             stop()
             onStatus("AUDIO START FAILED: ${t.message}")
