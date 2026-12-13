@@ -98,6 +98,24 @@ class MainActivity : ComponentActivity() {
             page.addView(heading("• ${preset.title}: ${preset.description}", 13f))
         }
 
+        page.addView(heading("REQUESTED VOICE ROSTER • ${VoiceCatalog.profiles.size} PROFILES", 19f))
+        val namedVoiceSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                VoiceCatalog.profiles.map { "${it.name} • ${it.group}" }
+            )
+        }
+        page.addView(namedVoiceSpinner)
+        button("SELECT NAMED VOICE") {
+            val profile = VoiceCatalog.profiles[namedVoiceSpinner.selectedItemPosition]
+            show("${profile.name} selected. ${profile.note}. This catalog entry is not an installed voice model yet.")
+        }
+        page.addView(heading(
+            "The requested names are restored as selectable catalog entries. Real-person voice models must be supplied with permission from the voice owner; the app does not secretly clone people. Fictional character-inspired effects are available separately, including Jigsaw Horror.",
+            12f
+        ))
+
         page.addView(heading("LIVE CALL ROUTING", 21f))
         status = heading("MICROPHONE: checking\nSHIZUKU: not connected\nCALL ROUTE: not verified", 13f)
         page.addView(status)
