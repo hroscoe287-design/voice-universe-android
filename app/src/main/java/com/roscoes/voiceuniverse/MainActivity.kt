@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                 .take(2)
                 .joinToString("") { it.take(1).uppercase() }
             val tile = TextView(this).apply {
-                text = "🎙️\n$initials\n\${profile.name}\nTap to fetch"
+                text = "🐕 🎙️\n$initials\n${profile.name}\nTAP TO FETCH"
                 textSize = 14f
                 gravity = Gravity.CENTER
                 setPadding(10, 16, 10, 16)
@@ -145,12 +145,16 @@ class MainActivity : ComponentActivity() {
                 isClickable = true
                 isFocusable = true
                 setBackgroundResource(android.R.drawable.btn_default)
-                contentDescription = "Fetch original voice style for \${profile.name}"
+                contentDescription = "Fetch original voice style for ${profile.name}"
                 setOnClickListener {
-                    fetchStatus.text = "🐕 FETCHING \${profile.name.uppercase()}’S VOICE STYLE…"
+                    fetchStatus.text = "🐕 FETCHING ${profile.name.uppercase()}’S VOICE STYLE…"
+                    fetchStatus.translationX = -24f
+                    fetchStatus.animate().translationX(24f).setDuration(220).withEndAction {
+                        fetchStatus.animate().translationX(0f).setDuration(220).start()
+                    }.start()
                     presetSpinner.setSelection(styleIndex)
                     window.decorView.post {
-                        fetchStatus.text = "🐕 FETCHED! \${profile.name} → \${selectedStyle.title}. STARTING PREVIEW…"
+                        fetchStatus.text = "🐕 FETCHED! ${profile.name} → ${selectedStyle.title}. STARTING PREVIEW…"
                         if (!hasMicrophonePermission()) {
                             pendingRosterPreset = selectedStyle
                             pendingRosterName = profile.name
@@ -226,10 +230,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startRosterPreview(profileName: String, preset: VoicePreset, fetchStatus: TextView) {
-        fetchStatus.text = "🐕 FETCH COMPLETE — PREVIEWING \${profileName.uppercase()}’S MAPPED STYLE: \${preset.title}"
+        fetchStatus.text = "🐕 FETCH COMPLETE — PREVIEWING ${profileName.uppercase()}’S MAPPED STYLE: ${preset.title}"
         effects.start(preset, pitchSemitones) { message ->
             runOnUiThread {
-                fetchStatus.text = "🐕 \${profileName.uppercase()} • \${preset.title}\n$message"
+                fetchStatus.text = "🐕 ${profileName.uppercase()} • ${preset.title}\n$message"
                 show(message)
             }
         }
