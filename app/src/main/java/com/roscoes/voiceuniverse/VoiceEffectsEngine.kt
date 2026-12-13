@@ -17,7 +17,17 @@ enum class VoicePreset(val title: String, val description: String, val mode: Int
     ALIEN("Alien Radio", "Wavering synthetic modulation", 4),
     RADIO("Vintage Radio", "Narrow-band, gritty radio sound", 5),
     MONSTER("Monster", "Heavy saturation and dark tone", 6),
-    GLITCH("Digital Glitch", "Crushed, stuttering digital texture", 7)
+    GLITCH("Digital Glitch", "Crushed, stuttering digital texture", 7),
+    SOUTHERN_STORYTELLER("Southern Storyteller", "Warm, rounded conversational tone", 8),
+    GRAVEL_MC("Gravel MC", "Raspy, saturated low-mid tone", 9),
+    SMOOTH_CROONER("Smooth Crooner", "Soft, rounded vocal tone", 10),
+    HYPE_HOST("Hype Host", "Forward, punchy announcer sound", 11),
+    CARTOON_SPARK("Cartoon Spark", "Bouncy, bright character effect", 12),
+    DARK_VILLAIN("Dark Villain", "Low, shadowy cinematic tone", 13),
+    VINTAGE_SOUL("Vintage Soul", "Soft saturation and warm body", 14),
+    CLUB_DJ("Club DJ", "Compressed, present radio voice", 15),
+    STAGE_WHISPER("Stage Whisper", "Soft, intimate filtered voice", 16),
+    TELEPHONE("Telephone", "Classic narrow telephone band", 17)
 }
 
 /**
