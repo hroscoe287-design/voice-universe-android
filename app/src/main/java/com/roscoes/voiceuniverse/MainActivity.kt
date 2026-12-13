@@ -1,11 +1,8 @@
 package com.roscoes.voiceuniverse
 
 import android.Manifest
-import android.content.ComponentName
-import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.IBinder
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -19,7 +16,6 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
@@ -27,36 +23,12 @@ class MainActivity : ComponentActivity() {
     private var pitchSemitones = 0
     private lateinit var pitchLabel: TextView
     private val effects = VoiceEffectsEngine()
-    private var remote: ICallAudioService? = null
-    private var binding = false
     private val requestMic = 4101
-    private val requestShizuku = 4102
     private var pendingRosterPreset: VoicePreset? = null
     private var pendingRosterName: String? = null
 
-    private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-        if (requestCode == requestShizuku) {
-            if (grantResult == PackageManager.PERMISSION_GRANTED) connectCallService()
-            else show("SHIZUKU ACCESS DENIED. Authorize Voice Universe in Shizuku and retry.")
-        }
-    }
-
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            remote = ICallAudioService.Stub.asInterface(service)
-            binding = false
-            show("SHIZUKU BRIDGE CONNECTED. Probe during a consenting active call.")
-        }
-        override fun onServiceDisconnected(name: ComponentName?) {
-            remote = null
-            binding = false
-            show("SHIZUKU USER SERVICE DISCONNECTED.")
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Shizuku.addRequestPermissionResultListener(permissionListener)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -189,31 +161,9 @@ class MainActivity : ComponentActivity() {
         ))
 
         page.addView(heading("LIVE CALL ROUTING", 21f))
-        status = heading("MICROPHONE: checking\nSHIZUKU: not connected\nCALL ROUTE: not verified", 13f)
-        page.addView(status)
-        button("ENABLE MICROPHONE") { requestMicrophone() }
-        button("CONNECT SHIZUKU") { authorizeAndConnect() }
-        button("PROBE ACTIVE CALL ROUTE") {
-            val service = remote
-            if (service == null) authorizeAndConnect()
-            else runRemote { service.probeCallRoute() }
-        }
-        button("START EXPERIMENTAL CALL ROBOT EFFECT") {
-            if (!hasMicrophonePermission()) requestMicrophone()
-            else {
-                val service = remote
-                if (service == null) authorizeAndConnect()
-                else runRemote { service.startLiveEffect(1) }
-            }
-        }
-        button("STOP CALL EFFECT / NATURAL VOICE") {
-            val service = remote
-            if (service == null) show("No active Shizuku bridge.")
-            else runRemote { service.stopLiveEffect(); "CALL EFFECT STOPPED." }
-        }
         page.addView(heading(
-            "IMPORTANT: the preview changes audio played by this app. It does not automatically change cellular calls or another app's microphone. The Shizuku call route is experimental and may be blocked by Samsung's audio hardware. A separate Voice Universe internet-calling mode is the dependable software route because the app owns that call's microphone and outgoing audio. Emergency calls are never modified.",
-            12f
+            "Live cellular-call audio replacement is not enabled in this build. The microphone preview works inside Voice Universe. A separate in-app internet calling feature is needed for live calls.",
+            13f
         ))
         setContentView(ScrollView(this).apply { addView(page) })
         refreshStatus()
@@ -249,34 +199,6 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun authorizeAndConnect() {
-        if (!Shizuku.pingBinder()) {
-            show("SHIZUKU NOT RUNNING. Start Shizuku with Wireless debugging, then retry.")
-            return
-        }
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-            show("Approve the Shizuku permission prompt, then tap Connect Shizuku again.")
-            Shizuku.requestPermission(requestShizuku)
-            return
-        }
-        connectCallService()
-    }
-
-    private fun connectCallService() {
-        if (remote != null || binding) return
-        if (!Shizuku.pingBinder()) {
-            show("SHIZUKU SERVICE IS NOT RUNNING.")
-            return
-        }
-        binding = true
-        show("STARTING PRIVILEGED CALL AUDIO SERVICE…")
-        val args = Shizuku.UserServiceArgs(ComponentName(this, CallAudioUserService::class.java))
-            .daemon(false).tag("voice_universe_call_audio").version(2)
-            .processNameSuffix("callaudio")
-        runCatching { Shizuku.bindUserService(args, connection) }
-            .onFailure { binding = false; show("SHIZUKU SERVICE ERROR: ${it.message}") }
-    }
-
     private fun hasMicrophonePermission() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -287,7 +209,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshStatus() {
         val mic = if (hasMicrophonePermission()) "GRANTED" else "NOT GRANTED"
-        show("MICROPHONE: $mic\nSHIZUKU: ${if (Shizuku.pingBinder()) "RUNNING" else "NOT RUNNING"}\nCALL ROUTE: NOT VERIFIED")
+        show("MICROPHONE: $mic\nVOICE PREVIEW: READY\nCALL ROUTE: NOT ENABLED")
     }
 
     private fun show(message: String) {
@@ -311,12 +233,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         effects.stop()
-        Shizuku.removeRequestPermissionResultListener(permissionListener)
-        if (binding) {
-            val args = Shizuku.UserServiceArgs(ComponentName(this, CallAudioUserService::class.java))
-                .daemon(false).tag("voice_universe_call_audio").version(2).processNameSuffix("callaudio")
-            runCatching { Shizuku.unbindUserService(args, connection, true) }
-        }
         super.onDestroy()
     }
 }
