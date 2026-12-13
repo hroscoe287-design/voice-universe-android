@@ -2,237 +2,272 @@ package com.roscoes.voiceuniverse
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.GridLayout
 import android.view.Gravity
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Spinner
-import android.widget.TextView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
 class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
+    private lateinit var dog: TextView
     private lateinit var presetSpinner: Spinner
-    private var pitchSemitones = 0
     private lateinit var pitchLabel: TextView
+    private var pitchSemitones = 0
     private val effects = VoiceEffectsEngine()
     private val requestMic = 4101
-    private var pendingRosterPreset: VoicePreset? = null
-    private var pendingRosterName: String? = null
+    private var pendingPreset: VoicePreset? = null
+    private var pendingName: String? = null
+    private var pendingStatus: TextView? = null
+    private val bg = Color.rgb(8, 10, 19)
+    private val panel = Color.rgb(20, 25, 41)
+    private val pink = Color.rgb(255, 67, 139)
+    private val cyan = Color.rgb(75, 225, 225)
+    private val muted = Color.rgb(164, 174, 198)
+    private val white = Color.rgb(246, 247, 252)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(26, 34, 26, 30)
+            setPadding(18, 20, 18, 28)
+            setBackgroundColor(bg)
         }
-        fun heading(text: String, size: Float) = TextView(this).apply {
-            this.text = text
-            textSize = size
-            setPadding(0, 0, 0, 12)
+        fun text(value: String, size: Float, color: Int = white, bold: Boolean = false) =
+            TextView(this).apply {
+                this.text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+            }
+        fun card(): GradientDrawable = GradientDrawable().apply {
+            setColor(panel); cornerRadius = 22f
+            setStroke(1, Color.rgb(43, 51, 75))
         }
-        fun button(label: String, action: () -> Unit) {
-            page.addView(Button(this).apply {
+        fun section(title: String, subtitle: String? = null) {
+            page.addView(text(title, 18f, white, true).apply { setPadding(2, 22, 2, 5) })
+            if (subtitle != null) page.addView(text(subtitle, 12f, muted).apply { setPadding(2, 0, 2, 10) })
+        }
+        fun actionButton(label: String, primary: Boolean = false, action: () -> Unit): Button {
+            return Button(this).apply {
                 text = label
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(if (primary) Color.WHITE else white)
+                background = GradientDrawable().apply {
+                    setColor(if (primary) pink else Color.rgb(39, 47, 69))
+                    cornerRadius = 30f
+                }
                 setOnClickListener { action() }
-            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
         }
 
-        page.addView(heading("VOICE UNIVERSE", 29f))
-        page.addView(heading("VOICE STUDIO • LIVE CALL LAB", 14f))
-        page.addView(heading("Choose a voice effect", 20f))
+        page.addView(text("VOICE UNIVERSE", 28f, white, true))
+        page.addView(text("THE VOICE FETCH LAB  •  DANTE-LEVEL SOUND CONTROL", 10f, cyan, true).apply {
+            setPadding(1, 3, 1, 16)
+        })
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = card()
+            setPadding(16, 16, 16, 16)
+        }
+        hero.addView(text("PICK A FACE. THE DOG FETCHES THE SOUND.", 16f, white, true))
+        hero.addView(text("Tap any profile below. Your fetch dog runs out, loads its mapped original voice style, then returns ready to play.", 12f, muted).apply {
+            setPadding(0, 7, 0, 12)
+        })
+        val dogRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        dog = text("🐕", 42f)
+        dogRow.addView(dog)
+        val dogWords = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0) }
+        dogWords.addView(text("VOICE FETCH DOG", 12f, cyan, true))
+        status = text("READY • CHOOSE A PROFILE", 13f, white, true)
+        dogWords.addView(status)
+        dogRow.addView(dogWords)
+        hero.addView(dogRow)
+        page.addView(hero)
+
+        section("CELEBRITY VOICE PROFILES", "Portraits load from Wikimedia Commons. Select a profile to fetch its mapped sound style.")
+        val search = EditText(this).apply {
+            hint = "Search the voice roster"
+            setHintTextColor(muted); setTextColor(white); textSize = 14f
+            setSingleLine(true)
+            background = GradientDrawable().apply {
+                setColor(panel); cornerRadius = 16f
+                setStroke(1, Color.rgb(55, 65, 90))
+            }
+            setPadding(16, 12, 16, 12)
+        }
+        page.addView(search)
+        val roster = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val profiles = VoiceCatalog.profiles
+        fun mappedPreset(index: Int): VoicePreset {
+            val group = profiles[index].group.lowercase()
+            return when {
+                "fictional" in group -> VoicePreset.JIGSAW
+                "comedy" in group -> VoicePreset.CARTOON_SPARK
+                "narrator" in group -> VoicePreset.DEEP_NARRATOR
+                "podcast" in group -> VoicePreset.HYPE_HOST
+                "music" in group -> VoicePreset.GRAVEL_MC
+                "public" in group -> VoicePreset.DEEP_NARRATOR
+                else -> VoicePreset.SMOOTH_CROONER
+            }
+        }
+        val profileViews = mutableListOf<Pair<String, View>>()
+        profiles.forEachIndexed { index, profile ->
+            val preset = mappedPreset(index)
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = card()
+                setPadding(10, 10, 10, 10)
+            }
+            val portrait = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(88, 106)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(37, 45, 68)); cornerRadius = 16f
+                }
+                setImageResource(android.R.drawable.ic_menu_camera)
+            }
+            tile.addView(portrait)
+            val info = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(12, 0, 5, 0)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            info.addView(text(profile.name, 15f, white, true))
+            info.addView(text(profile.group, 10f, muted).apply { setPadding(0, 3, 0, 5) })
+            info.addView(text("STYLE  •  ${preset.title.uppercase()}", 10f, cyan, true))
+            info.addView(text("TAP TO FETCH  ↗", 10f, pink, true).apply { setPadding(0, 7, 0, 0) })
+            tile.addView(info)
+            tile.setOnClickListener {
+                presetSpinner.setSelection(VoicePreset.values().indexOf(preset))
+                status.text = "🐕 FETCHING ${profile.name.uppercase()}…"
+                dog.animate().translationX(115f).setDuration(350).withEndAction {
+                    dog.animate().translationX(0f).setDuration(350).start()
+                    status.text = "FETCHED • ${profile.name.uppercase()} / ${preset.title.uppercase()}"
+                    if (!hasMicrophonePermission()) {
+                        pendingPreset = preset; pendingName = profile.name; pendingStatus = status
+                        requestMicrophone()
+                    } else startRosterPreview(profile.name, preset, status)
+                }.start()
+            }
+            val outer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, 0, 9)
+                addView(tile)
+            }
+            roster.addView(outer)
+            profileViews.add(profile.name.lowercase() to outer)
+            loadCommonsPortrait(profile.name, portrait)
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val q = s.toString().trim().lowercase()
+                profileViews.forEach { (name, view) ->
+                    view.visibility = if (q.isEmpty() || name.contains(q)) View.VISIBLE else View.GONE
+                }
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        page.addView(roster)
+
+        section("VOICE CONTROL DECK", "Fine-tune your selected original voice effect.")
         presetSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                VoicePreset.values().map { "${it.title} — ${it.description}" }
-            )
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                VoicePreset.values().map { "${it.title} — ${it.description}" })
         }
         page.addView(presetSpinner)
-        pitchLabel = heading("PITCH SHIFT: 0 SEMITONES", 14f)
-        page.addView(pitchLabel)
+        pitchLabel = text("PITCH SHIFT  •  0 SEMITONES", 12f, cyan, true)
+        page.addView(pitchLabel.apply { setPadding(2, 12, 2, 0) })
         page.addView(SeekBar(this).apply {
-            max = 24
-            progress = 12
+            max = 24; progress = 12
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     pitchSemitones = progress - 12
-                    pitchLabel.text = "PITCH SHIFT: " + (if (pitchSemitones > 0) "+" else "") + pitchSemitones + " SEMITONES"
+                    pitchLabel.text = "PITCH SHIFT  •  " + (if (pitchSemitones > 0) "+" else "") + pitchSemitones + " SEMITONES"
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         })
-        button("START LIVE VOICE PREVIEW") {
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(actionButton("▶  PLAY PREVIEW", true) {
             if (!hasMicrophonePermission()) requestMicrophone()
-            else {
-                val preset = VoicePreset.values()[presetSpinner.selectedItemPosition]
-                effects.start(preset, pitchSemitones) { message -> runOnUiThread { show(message) } }
-            }
-        }
-        button("STOP VOICE PREVIEW") {
-            effects.stop()
-            show("VOICE PREVIEW STOPPED.")
-        }
-        page.addView(heading(
-            "Headphones recommended to prevent speaker feedback. These are original sound designs, not recordings or unauthorized copies of real people's voices.",
-            12f
-        ))
-        page.addView(heading("COVER LAB • ORIGINAL VOCAL STYLES", 19f))
-        page.addView(heading("Use your own vocal performance with the original styles and semitone pitch control above. AI celebrity conversion, song-file import, and export are not included yet.", 12f))
-        page.addView(heading("VOICE PRESET LIBRARY", 19f))
-        VoicePreset.values().forEach { preset ->
-            page.addView(heading("• ${preset.title}: ${preset.description}", 13f))
-        }
+            else effects.start(VoicePreset.values()[presetSpinner.selectedItemPosition], pitchSemitones) { msg -> runOnUiThread { status.text = msg } }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        controls.addView(actionButton("■  STOP", false) {
+            effects.stop(); status.text = "DOG READY • PREVIEW STOPPED"
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        page.addView(controls)
 
-        page.addView(heading("VOICE ROSTER • TAP A PICTURE TO FETCH", 19f))
-        val fetchStatus = heading("🐕 VOICE FETCH DOG: READY — TAP ANY PROFILE", 14f)
-        page.addView(fetchStatus)
-        val fetchDog = heading("🐕", 32f)
-        page.addView(fetchDog)
-        val rosterGrid = GridLayout(this).apply {
-            columnCount = 2
-            useDefaultMargins = true
-            alignmentMode = GridLayout.ALIGN_BOUNDS
-        }
-        VoiceCatalog.profiles.forEachIndexed { index, profile ->
-            val styleIndex = index % VoicePreset.values().size
-            val selectedStyle = VoicePreset.values()[styleIndex]
-            val initials = profile.name.split(Regex("\\s+"))
-                .filter { it.isNotBlank() }
-                .take(2)
-                .joinToString("") { it.take(1).uppercase() }
-            val tile = TextView(this).apply {
-                text = "🐕 🎙️\n$initials\n${profile.name}\nTAP TO FETCH"
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setPadding(10, 16, 10, 16)
-                minHeight = 116
-                isClickable = true
-                isFocusable = true
-                setBackgroundResource(android.R.drawable.btn_default)
-                contentDescription = "Fetch original voice style for ${profile.name}"
-                setOnClickListener {
-                    fetchStatus.text = "🐕 FETCHING ${profile.name.uppercase()}’S VOICE STYLE…"
-                    fetchDog.translationX = -80f
-                    fetchDog.animate().translationX(80f).setDuration(450).withEndAction {
-                        fetchDog.animate().translationX(0f).setDuration(450).start()
-                    }.start()
-                    presetSpinner.setSelection(styleIndex)
-                    window.decorView.post {
-                        fetchStatus.text = "🐕 FETCHED! ${profile.name} → ${selectedStyle.title}. STARTING PREVIEW…"
-                        if (!hasMicrophonePermission()) {
-                            pendingRosterPreset = selectedStyle
-                            pendingRosterName = profile.name
-                            requestMicrophone()
-                        } else {
-                            startRosterPreview(profile.name, selectedStyle, fetchStatus)
-                        }
-                    }
-                }
-            }
-            val params = GridLayout.LayoutParams().apply {
-                width = 0
-                height = ViewGroup.LayoutParams.WRAP_CONTENT
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(5, 5, 5, 5)
-            }
-            rosterGrid.addView(tile, params)
-        }
-        page.addView(rosterGrid)
-        button("STOP FETCHED VOICE PREVIEW") {
-            effects.stop()
-            pendingRosterPreset = null
-            pendingRosterName = null
-            fetchStatus.text = "🐕 VOICE PREVIEW STOPPED — DOG IS READY TO FETCH AGAIN"
-            show("ROSTER VOICE PREVIEW STOPPED.")
-        }
-        page.addView(heading(
-            "Tap a profile tile and the dog fetches its mapped original sound style, selects it, and starts the microphone preview. These are original effects, not celebrity voice replicas. A near-identical real-person voice can only be enabled with that person's authorization or a properly licensed model.",
-            12f
-        ))
-
-        page.addView(heading("LIVE CALL ROUTING", 21f))
-        page.addView(heading(
-            "Live cellular-call audio replacement is not enabled in this build. The microphone preview works inside Voice Universe. A separate in-app internet calling feature is needed for live calls.",
-            13f
-        ))
+        page.addView(text("Original sound styles only. Real-person voice models require the person's authorization or a properly licensed model. Headphones recommended.", 11f, muted).apply {
+            setPadding(4, 16, 4, 8)
+        })
+        page.addView(text("LIVE CALL LAB", 18f, white, true).apply { setPadding(2, 18, 2, 4) })
+        page.addView(text("This build previews processed microphone audio inside the app. It does not replace audio in ordinary cellular calls; that requires a separate in-app internet calling system.", 12f, muted))
         setContentView(ScrollView(this).apply { addView(page) })
-        refreshStatus()
     }
 
-    private fun findFetchStatusView(): TextView {
-        val root = window.decorView.findViewById<android.view.ViewGroup>(android.R.id.content)
-        fun search(view: android.view.View): TextView? {
-            if (view is TextView && view.text.toString().startsWith("🐕")) return view
-            if (view is android.view.ViewGroup) {
-                for (i in 0 until view.childCount) search(view.getChildAt(i))?.let { return it }
-            }
-            return null
-        }
-        return search(root) ?: TextView(this)
-    }
-
-    private fun startRosterPreview(profileName: String, preset: VoicePreset, fetchStatus: TextView) {
-        fetchStatus.text = "🐕 FETCH COMPLETE — PREVIEWING ${profileName.uppercase()}’S MAPPED STYLE: ${preset.title}"
-        effects.start(preset, pitchSemitones) { message ->
-            runOnUiThread {
-                fetchStatus.text = "🐕 ${profileName.uppercase()} • ${preset.title}\n$message"
-                show(message)
-            }
-        }
-    }
-
-    private fun runRemote(action: () -> String) {
+    private fun loadCommonsPortrait(name: String, target: ImageView) {
         Thread {
-            val result = runCatching { action() }
-                .getOrElse { "CALL AUDIO ERROR: ${it.javaClass.simpleName}: ${it.message}" }
-            runOnUiThread { show(result) }
+            try {
+                val query = URLEncoder.encode("filetype:bitmap $name", "UTF-8")
+                val api = URL("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$query&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=360&format=json")
+                val conn = api.openConnection() as HttpURLConnection
+                conn.connectTimeout = 7000; conn.readTimeout = 7000
+                conn.setRequestProperty("User-Agent", "VoiceUniverseAndroid/1.0 (portrait thumbnails)")
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val pages = json.optJSONObject("query")?.optJSONObject("pages")
+                val first = pages?.keys()?.asSequence()?.firstOrNull()
+                val imageUrl = first?.let { pages.optJSONObject(it)?.optJSONArray("imageinfo")?.optJSONObject(0)?.optString("thumburl") }
+                if (!imageUrl.isNullOrBlank()) {
+                    val imageConn = URL(imageUrl).openConnection() as HttpURLConnection
+                    imageConn.connectTimeout = 7000; imageConn.readTimeout = 7000
+                    val bitmap = BitmapFactory.decodeStream(imageConn.inputStream)
+                    runOnUiThread { if (bitmap != null) target.setImageBitmap(bitmap) }
+                    imageConn.disconnect()
+                }
+                conn.disconnect()
+            } catch (_: Exception) { }
         }.start()
     }
 
+    private fun startRosterPreview(name: String, preset: VoicePreset, label: TextView) {
+        effects.start(preset, pitchSemitones) { message ->
+            runOnUiThread { label.text = "🐕 $name • ${preset.title}\n$message" }
+        }
+    }
     private fun hasMicrophonePermission() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
     private fun requestMicrophone() {
-        if (hasMicrophonePermission()) refreshStatus()
-        else ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), requestMic)
+        if (!hasMicrophonePermission()) ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), requestMic)
     }
-
-    private fun refreshStatus() {
-        val mic = if (hasMicrophonePermission()) "GRANTED" else "NOT GRANTED"
-        show("MICROPHONE: $mic\nVOICE PREVIEW: READY\nCALL ROUTE: NOT ENABLED")
-    }
-
-    private fun show(message: String) {
-        if (::status.isInitialized) status.text = message
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == requestMic) {
-            refreshStatus()
-            val preset = pendingRosterPreset
-            val profileName = pendingRosterName
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && preset != null && profileName != null) {
-                val fetchStatus = findFetchStatusView()
-                startRosterPreview(profileName, preset, fetchStatus)
-                pendingRosterPreset = null
-                pendingRosterName = null
-            }
+            val preset = pendingPreset; val name = pendingName; val label = pendingStatus
+            pendingPreset = null; pendingName = null; pendingStatus = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && preset != null && name != null && label != null)
+                startRosterPreview(name, preset, label)
+            else status.text = "MICROPHONE PERMISSION NEEDED • DOG READY"
         }
     }
-
-    override fun onDestroy() {
-        effects.stop()
-        super.onDestroy()
-    }
+    override fun onDestroy() { effects.stop(); super.onDestroy() }
 }
