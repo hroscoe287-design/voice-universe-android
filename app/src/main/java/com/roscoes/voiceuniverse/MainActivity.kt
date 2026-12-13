@@ -10,6 +10,8 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.GridLayout
+import android.view.Gravity
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -29,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private var binding = false
     private val requestMic = 4101
     private val requestShizuku = 4102
+    private var pendingRosterPreset: VoicePreset? = null
+    private var pendingRosterName: String? = null
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == requestShizuku) {
@@ -117,35 +121,64 @@ class MainActivity : ComponentActivity() {
             page.addView(heading("• ${preset.title}: ${preset.description}", 13f))
         }
 
-        page.addView(heading("REQUESTED VOICE ROSTER • ${VoiceCatalog.profiles.size} PROFILES", 19f))
-        val namedVoiceSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                VoiceCatalog.profiles.map { "${it.name} • ${it.group}" }
-            )
+        page.addView(heading("VOICE ROSTER • TAP A PICTURE TO FETCH", 19f))
+        val fetchStatus = heading("🐕 VOICE FETCH DOG: READY — TAP ANY PROFILE", 14f)
+        page.addView(fetchStatus)
+        val rosterGrid = GridLayout(this).apply {
+            columnCount = 2
+            useDefaultMargins = true
+            alignmentMode = GridLayout.ALIGN_BOUNDS
         }
-        page.addView(namedVoiceSpinner)
-        button("TRY SELECTED ROSTER STYLE") {
-            val profile = VoiceCatalog.profiles[namedVoiceSpinner.selectedItemPosition]
-            val styleIndex = namedVoiceSpinner.selectedItemPosition % VoicePreset.values().size
-            presetSpinner.setSelection(styleIndex)
+        VoiceCatalog.profiles.forEachIndexed { index, profile ->
+            val styleIndex = index % VoicePreset.values().size
             val selectedStyle = VoicePreset.values()[styleIndex]
-            if (!hasMicrophonePermission()) {
-                show("Selected ${profile.name} • original style: ${selectedStyle.title}. Grant microphone permission to audition it.")
-                requestMicrophone()
-            } else {
-                effects.start(selectedStyle, pitchSemitones) { message ->
-                    runOnUiThread { show("${profile.name} • ORIGINAL STYLE: ${selectedStyle.title}\n$message") }
+            val initials = profile.name.split(Regex("\\s+"))
+                .filter { it.isNotBlank() }
+                .take(2)
+                .joinToString("") { it.take(1).uppercase() }
+            val tile = TextView(this).apply {
+                text = "🎙️\n$initials\n\${profile.name}\nTap to fetch"
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(10, 16, 10, 16)
+                minHeight = 116
+                isClickable = true
+                isFocusable = true
+                setBackgroundResource(android.R.drawable.btn_default)
+                contentDescription = "Fetch original voice style for \${profile.name}"
+                setOnClickListener {
+                    fetchStatus.text = "🐕 FETCHING \${profile.name.uppercase()}’S VOICE STYLE…"
+                    presetSpinner.setSelection(styleIndex)
+                    window.decorView.post {
+                        fetchStatus.text = "🐕 FETCHED! \${profile.name} → \${selectedStyle.title}. STARTING PREVIEW…"
+                        if (!hasMicrophonePermission()) {
+                            pendingRosterPreset = selectedStyle
+                            pendingRosterName = profile.name
+                            requestMicrophone()
+                        } else {
+                            startRosterPreview(profile.name, selectedStyle, fetchStatus)
+                        }
+                    }
                 }
             }
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(5, 5, 5, 5)
+            }
+            rosterGrid.addView(tile, params)
         }
-        button("STOP ROSTER VOICE PREVIEW") {
+        page.addView(rosterGrid)
+        button("STOP FETCHED VOICE PREVIEW") {
             effects.stop()
+            pendingRosterPreset = null
+            pendingRosterName = null
+            fetchStatus.text = "🐕 VOICE PREVIEW STOPPED — DOG IS READY TO FETCH AGAIN"
             show("ROSTER VOICE PREVIEW STOPPED.")
         }
         page.addView(heading(
-            "Every roster name can now audition one of the built-in original styles, cycling through the style library. These are testable sound effects, not individual celebrity voice models or exact impressions. Real-person models require authorization.",
+            "Tap a profile tile and the dog fetches its mapped original sound style, selects it, and starts the microphone preview. These are original effects, not celebrity voice replicas. A near-identical real-person voice can only be enabled with that person's authorization or a properly licensed model.",
             12f
         ))
 
@@ -178,6 +211,28 @@ class MainActivity : ComponentActivity() {
         ))
         setContentView(ScrollView(this).apply { addView(page) })
         refreshStatus()
+    }
+
+    private fun findFetchStatusView(): TextView {
+        val root = window.decorView.findViewById<android.view.ViewGroup>(android.R.id.content)
+        fun search(view: android.view.View): TextView? {
+            if (view is TextView && view.text.toString().startsWith("🐕")) return view
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) search(view.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+        return search(root) ?: TextView(this)
+    }
+
+    private fun startRosterPreview(profileName: String, preset: VoicePreset, fetchStatus: TextView) {
+        fetchStatus.text = "🐕 FETCH COMPLETE — PREVIEWING \${profileName.uppercase()}’S MAPPED STYLE: \${preset.title}"
+        effects.start(preset, pitchSemitones) { message ->
+            runOnUiThread {
+                fetchStatus.text = "🐕 \${profileName.uppercase()} • \${preset.title}\n$message"
+                show(message)
+            }
+        }
     }
 
     private fun runRemote(action: () -> String) {
@@ -235,7 +290,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == requestMic) refreshStatus()
+        if (requestCode == requestMic) {
+            refreshStatus()
+            val preset = pendingRosterPreset
+            val profileName = pendingRosterName
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && preset != null && profileName != null) {
+                val fetchStatus = findFetchStatusView()
+                startRosterPreview(profileName, preset, fetchStatus)
+                pendingRosterPreset = null
+                pendingRosterName = null
+            }
+        }
     }
 
     override fun onDestroy() {
