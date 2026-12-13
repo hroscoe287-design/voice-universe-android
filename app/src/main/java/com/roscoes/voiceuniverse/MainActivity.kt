@@ -124,6 +124,8 @@ class MainActivity : ComponentActivity() {
         page.addView(heading("VOICE ROSTER • TAP A PICTURE TO FETCH", 19f))
         val fetchStatus = heading("🐕 VOICE FETCH DOG: READY — TAP ANY PROFILE", 14f)
         page.addView(fetchStatus)
+        val fetchDog = heading("🐕", 32f)
+        page.addView(fetchDog)
         val rosterGrid = GridLayout(this).apply {
             columnCount = 2
             useDefaultMargins = true
@@ -148,9 +150,9 @@ class MainActivity : ComponentActivity() {
                 contentDescription = "Fetch original voice style for ${profile.name}"
                 setOnClickListener {
                     fetchStatus.text = "🐕 FETCHING ${profile.name.uppercase()}’S VOICE STYLE…"
-                    fetchStatus.translationX = -24f
-                    fetchStatus.animate().translationX(24f).setDuration(220).withEndAction {
-                        fetchStatus.animate().translationX(0f).setDuration(220).start()
+                    fetchDog.translationX = -80f
+                    fetchDog.animate().translationX(80f).setDuration(450).withEndAction {
+                        fetchDog.animate().translationX(0f).setDuration(450).start()
                     }.start()
                     presetSpinner.setSelection(styleIndex)
                     window.decorView.post {
