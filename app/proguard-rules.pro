@@ -1,0 +1,1 @@
+# Voice Universe ProGuard rules
