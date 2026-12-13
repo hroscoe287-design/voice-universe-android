@@ -126,12 +126,26 @@ class MainActivity : ComponentActivity() {
             )
         }
         page.addView(namedVoiceSpinner)
-        button("SELECT NAMED VOICE") {
+        button("TRY SELECTED ROSTER STYLE") {
             val profile = VoiceCatalog.profiles[namedVoiceSpinner.selectedItemPosition]
-            show("${profile.name} selected. ${profile.note}. This catalog entry is not an installed voice model yet.")
+            val styleIndex = namedVoiceSpinner.selectedItemPosition % VoicePreset.values().size
+            presetSpinner.setSelection(styleIndex)
+            val selectedStyle = VoicePreset.values()[styleIndex]
+            if (!hasMicrophonePermission()) {
+                show("Selected ${profile.name} • original style: ${selectedStyle.title}. Grant microphone permission to audition it.")
+                requestMicrophone()
+            } else {
+                effects.start(selectedStyle, pitchSemitones) { message ->
+                    runOnUiThread { show("${profile.name} • ORIGINAL STYLE: ${selectedStyle.title}\n$message") }
+                }
+            }
+        }
+        button("STOP ROSTER VOICE PREVIEW") {
+            effects.stop()
+            show("ROSTER VOICE PREVIEW STOPPED.")
         }
         page.addView(heading(
-            "The requested names are restored as selectable catalog entries. Real-person voice models must be supplied with permission from the voice owner; the app does not secretly clone people. Fictional character-inspired effects are available separately, including Jigsaw Horror.",
+            "Every roster name can now audition one of the built-in original styles, cycling through the style library. These are testable sound effects, not individual celebrity voice models or exact impressions. Real-person models require authorization.",
             12f
         ))
 
